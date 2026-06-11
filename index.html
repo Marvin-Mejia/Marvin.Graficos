@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Pedacera-Desperdicio-Docenas-Eff</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
+</head>
+<body>
+
+<h2 id="titulo">Seguimiento-pedacera, desperdicio, docenas, Eff</h2>
+
+<p>DTA:</p>
+<textarea id="excelData" rows="6" cols="70">
+Team    Diferencia    Eff    Desperdicio
+29B    -5.31    87.78    11.8
+33B    -13.26    91.54    4.8
+45B    -8.32    91.08    2.4
+</textarea>
+<br><br>
+
+<button onclick="actualizarGrafico()">Actualizar gráfico</button>
+<button onclick="cambiarTexto(1)">Texto +</button>
+<button onclick="cambiarTexto(-1)">Texto -</button>
+<button onclick="cambiarGrafico(1)">Gráfico +</button>
+<button onclick="cambiarGrafico(-1)">Gráfico -</button>
+
+<!-- Selector de tamaños predefinidos -->
+<span style="margin-left: 20px;">
+    <label for="canvasSizeSelect">Tamaño de grafico: </label>
+    <select id="canvasSizeSelect">
+        <option value="800x400">800 x 400</option>
+        <option value="1000x500">1000 x 500</option>
+        <option value="1200x600">1200 x 600</option>
+        <option value="1400x700">1400 x 700</option>
+        <option value="1600x800">1600 x 800</option>
+        <option value="custom" selected>Tamaño personalizado (ajustar con + y -)</option>
+    </select>
+</span>
+
+<br><br>
+
+<canvas id="grafico" width="800" height="400"></canvas>
+
+<script>
+let miGrafico;
+let fontSize = 12;
+let chartWidth = 800;
+let chartHeight = 400;
+
+// -----------------------------
+// Leer datos desde el textarea
+// -----------------------------
+function obtenerDatos() {
+    const texto = document.getElementById("excelData").value;
+    const filas = texto.trim().split("\n").slice(1);
+
+    return filas.map(fila => {
+        const columnas = fila.trim().split(/\s+/);
+        return {
+            team: columnas[0],
+            diferencia: parseFloat(columnas[1]),
+            eff: parseFloat(columnas[2]),
+            desperdicio: parseFloat(columnas[3])
+        };
+    }).filter(d => !isNaN(d.diferencia));
+}
+
+// -----------------------------
+// Sincronizar el selector con las dimensiones actuales
+// -----------------------------
+function sincronizarSelectorTamanio() {
+    const select = document.getElementById("canvasSizeSelect");
+    if (!select) return;
+    
+    let opcionEncontrada = false;
+    for (let i = 0; i < select.options.length; i++) {
+        const opt = select.options[i];
+        if (opt.value !== "custom") {
+            const [w, h] = opt.value.split("x").map(Number);
+            if (w === chartWidth && h === chartHeight) {
+                select.selectedIndex = i;
+                opcionEncontrada = true;
+                break;
+            }
+        }
+    }
+    if (!opcionEncontrada) {
+        for (let i = 0; i < select.options.length; i++) {
+            if (select.options[i].value === "custom") {
+                select.selectedIndex = i;
+                break;
+            }
+        }
+    }
+}
+
+// -----------------------------
+// Dibujar / actualizar gráfico
+// -----------------------------
+function actualizarGrafico() {
+    const data = obtenerDatos();
+    if (data.length === 0) return;
+
+    const labels = data.map(d => d.team);
+    const diferencia = data.map(d => d.diferencia);
+    const desperdicio = data.map(d => d.desperdicio);
+    const eficiencia = data.map(d => d.eff);
+
+    const canvas = document.getElementById('grafico');
+    canvas.width = chartWidth;
+    canvas.height = chartHeight;
+
+    const ctx = canvas.getContext('2d');
+
+    if (miGrafico) {
+        miGrafico.destroy();
+    }
+
+    miGrafico = new Chart(ctx, {
+        data: {
+            labels: labels,
+            datasets: [
+                {
+                    type: 'bar',
+                    label: 'Diferencia',
+                    data: diferencia,
+                    backgroundColor: 'rgba(255, 99, 132, 0.6)'
+                },
+                {
+                    type: 'bar',
+                    label: 'Desperdicio + Pedacera',
+                    data: desperdicio,
+                    backgroundColor: 'rgba(255, 206, 86, 0.6)'
+                },
+                {
+                    type: 'line',
+                    label: 'Eficiencia (%)',
+                    data: eficiencia,
+                    borderColor: 'rgba(54, 162, 235, 1)',
+                    borderWidth: 2,
+                    yAxisID: 'y1',
+                    tension: 0.3
+                }
+            ]
+        },
+        options: {
+            responsive: false,  // Mantenemos tamaño fijo por las dimensiones manuales
+            plugins: {
+                legend: {
+                    labels: {
+                        font: { size: fontSize }
+                    }
+                },
+                datalabels: {
+                    color: 'black',
+                    font: { size: fontSize, weight: 'bold' },
+                    formatter: function(value, ctx) {
+                        return ctx.dataset.label.includes("Eficiencia")
+                            ? value + "%"
+                            : value;
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    ticks: {
+                        font: { size: fontSize }
+                    }
+                },
+                y: {
+                    ticks: {
+                        font: { size: fontSize }
+                    }
+                },
+                y1: {
+                    position: 'right',
+                    min: 0,
+                    max: 100,
+                    ticks: {
+                        font: { size: fontSize }
+                    },
+                    grid: { drawOnChartArea: false }
+                }
+            }
+        },
+        plugins: [ChartDataLabels]
+    });
+}
+
+// -----------------------------
+// Controles de tamaño de texto
+// -----------------------------
+function cambiarTexto(valor) {
+    fontSize += valor;
+    if (fontSize < 8) fontSize = 8;
+    actualizarGrafico();
+}
+
+// -----------------------------
+// Controles de tamaño del gráfico (+ / -)
+// -----------------------------
+function cambiarGrafico(valor) {
+    chartWidth += valor * 100;
+    chartHeight += valor * 50;
+
+    if (chartWidth < 400) chartWidth = 400;
+    if (chartHeight < 200) chartHeight = 200;
+
+    actualizarGrafico();
+    sincronizarSelectorTamanio();
+}
+
+// -----------------------------
+// Inicializar el selector desplegable
+// -----------------------------
+function inicializarSelectorTamanios() {
+    const select = document.getElementById("canvasSizeSelect");
+    if (!select) return;
+
+    select.addEventListener("change", function(e) {
+        const valorSeleccionado = e.target.value;
+        if (valorSeleccionado !== "custom") {
+            const [nuevoAncho, nuevoAlto] = valorSeleccionado.split("x").map(Number);
+            if (!isNaN(nuevoAncho) && !isNaN(nuevoAlto) && nuevoAncho > 0 && nuevoAlto > 0) {
+                chartWidth = nuevoAncho;
+                chartHeight = nuevoAlto;
+                actualizarGrafico();
+                sincronizarSelectorTamanio();
+            }
+        } else {
+            sincronizarSelectorTamanio();
+        }
+    });
+}
+
+// -----------------------------
+// Arranque
+// -----------------------------
+document.addEventListener("DOMContentLoaded", function() {
+    inicializarSelectorTamanios();
+    sincronizarSelectorTamanio();
+    actualizarGrafico();
+});
+</script>
+
+</body>
+</html>
